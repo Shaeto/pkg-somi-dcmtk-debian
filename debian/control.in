@@ -1,0 +1,90 @@
+Source: ${package_owner}-dcmtk
+Maintainer: Evgeny Sabelskiy <evgeny.sabelskiy@gmail.com>
+Section: science
+Priority: optional
+Build-Depends: cmake,
+               pkg-config,
+               debhelper-compat (= 13),
+               gpg,
+               gettext,
+               help2man,
+               libpng-dev,
+               libsndfile1-dev,
+               libssl-dev,
+               libtiff-dev,
+               libwrap0-dev,
+               libxml2-dev,
+               ${package_owner}-libgrokj2k-dev (>= 20.2.5),
+               zlib1g-dev
+Build-Depends-Indep: doxygen, graphviz
+Standards-Version: 4.6.0
+Homepage: http://dicom.offis.de/dcmtk
+Rules-Requires-Root: no
+
+Package: ${package_owner}-dcmtk
+Architecture: any
+Depends: adduser, ${misc:Depends}, ${shlibs:Depends}
+Description: OFFIS DICOM toolkit command line utilities
+ DCMTK includes a collection of libraries and applications for examining,
+ constructing and converting DICOM image files, handling offline media,
+ sending and receiving images over a network connection, as well as
+ demonstrative image storage and worklist servers.
+ .
+ This package contains the DCMTK utility applications.
+ .
+ Note: This version was compiled with libssl support.
+
+Package: ${package_owner}-libdcmtk
+Architecture: any
+Section: libs
+Depends: ${misc:Depends}, ${shlibs:Depends}
+Conflicts: libdcmtk3, libdcmtk4, libdcmtk16
+Description: OFFIS DICOM toolkit runtime libraries
+ DCMTK includes a collection of libraries and applications for examining,
+ constructing and converting DICOM image files, handling offline media,
+ sending and receiving images over a network connection, as well as
+ demonstrative image storage and worklist servers.
+ .
+ This package contains the runtime libraries for the DCMTK utility
+ applications.
+ .
+ Note: This version was compiled with libssl support.
+
+Package: ${package_owner}-libdcmtk-dev
+Architecture: any
+Section: libdevel
+Depends: ${package_owner}-libdcmtk (= ${binary:Version}),
+         libpng-dev,
+         libssl-dev,
+         libtiff-dev,
+         libwrap0-dev,
+         libxml2-dev,
+         ${package_owner}-libgrokj2k-dev (>= 20.2.5),
+         ${misc:Depends}
+Conflicts: libdcmtk3-dev, libdcmtk4-dev, libdcmtk16-dev
+Suggests: ${package_owner}-dcmtk-doc
+Description: OFFIS DICOM toolkit development libraries and headers
+ DCMTK includes a collection of libraries and applications for examining,
+ constructing and converting DICOM image files, handling offline media,
+ sending and receiving images over a network connection, as well as
+ demonstrative image storage and worklist servers.
+ .
+ This package contains development libraries and headers for DCMTK. You
+ only need to install this if you are developing programs that use the
+ DCMTK libraries.
+ .
+ Note: This version was compiled with libssl support.
+
+Package: ${package_owner}-dcmtk-doc
+Architecture: all
+Section: doc
+Depends: ${misc:Depends}
+Suggests: ${package_owner}-dcmtk, ${package_owner}-libdcmtk-dev
+Description: OFFIS DICOM toolkit documentation
+ DCMTK includes a collection of libraries and applications for examining,
+ constructing and converting DICOM image files, handling offline media,
+ sending and receiving images over a network connection, as well as
+ demonstrative image storage and worklist servers.
+ .
+ This package contains the on-line documentation for the DCMTK libraries
+ and utilities in HTML format.

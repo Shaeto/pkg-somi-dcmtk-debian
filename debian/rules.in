@@ -1,0 +1,121 @@
+#!/usr/bin/make -f
+#export DH_VERBOSE=1
+
+PACKAGE_OWNER ?= ${package_owner}
+PACKAGE_OWNER_INCLUDE_PATH ?= $(shell pkg-config --variable=includedir $(PACKAGE_OWNER)-libgrokj2k)
+PACKAGE_OWNER_LIBRARY_PATH ?= $(shell pkg-config --variable=libdir $(PACKAGE_OWNER)-libgrokj2k)
+
+# export DEB_BUILD_MAINT_OPTIONS = hardening=+pie
+export DEB_BUILD_MAINT_OPTIONS = hardening=+all
+
+# needed for the tests 
+export DCMDICTPATH=$(CURDIR)/dcmdata/data/dicom.dic
+
+# deduce documentation option (build-indep target)
+ifeq "" "$(filter %-doc,$(shell dh_listpackages))"
+  BUILDDOC = OFF
+else
+  BUILDDOC = ON
+endif
+
+# https://bugs.debian.org/cgi-bin/bugreport.cgi?bug=1001703
+export DEB_CXXFLAGS_MAINT_APPEND=-DENABLE_DCMJPLS_INTERLEAVE_NONE
+
+ifneq ($(filter debug,$(DEB_BUILD_PROFILES)),)
+  CMAKE_BUILD_TYPE = Debug
+else
+  CMAKE_BUILD_TYPE = RelWithDebInfo
+endif
+
+# when BUILDDOC==OFF, convenient copies of doxygen man pages are used
+# when BUILDDOC==ON, doxygen man pages are being regenerated, this may leads to
+# improper md5sum...
+
+%:
+	dh $@ --buildsystem=cmake --parallel
+
+# SKIP_RPATH=OFF to run test suite:
+# see #701231
+CMAKE_EXTRA_FLAGS += -DCMAKE_BUILD_TYPE:STRING=$(CMAKE_BUILD_TYPE) \
+ -DBUILD_APPS:BOOL=ON \
+ -DBUILD_SHARED_LIBS:BOOL=ON \
+ -DBUILD_SINGLE_SHARED_LIBRARY:BOOL=OFF \
+ -DDCMTK_WITH_OPENSSL:BOOL=ON \
+ -DDCMTK_ENABLE_PRIVATE_TAGS:BOOL=ON \
+ -DDCMTK_DEFAULT_DICT:STRING=builtin \
+ -DDCMTK_USE_DCMDICTPATH:BOOL=ON \
+ -DDCMTK_WITH_THREADS:BOOL=ON \
+ -DDCMTK_WITH_XML:BOOL=ON \
+ -DDCMTK_WITH_DOXYGEN:BOOL=$(BUILDDOC) \
+ -DDCMTK_WITH_TIFF:BOOL=ON \
+ -DDCMTK_WITH_PNG:BOOL=ON \
+ -DDCMTK_WITH_ZLIB:BOOL=ON \
+ -DDCMTK_WITH_LIBGROK:BOOL=ON \
+ -DDCMTK_WITH_OPENJPEG:BOOL=OFF \
+ -DDCMTK_ENABLE_BUILTIN_OFICONV_DATA:BOOL=ON \
+ -DDCMTK_WITH_WRAP:BOOL=OFF \
+ -DCMAKE_INSTALL_DATADIC:STRING=share/dcmtk \
+ -DDCMTK_ENABLE_STL:BOOL=ON \
+ -DCMAKE_CXX_STANDARD:STRING=20 \
+ -DDCMTK_ENABLE_CXX11:BOOL=ON \
+ -DCMAKE_VERBOSE_MAKEFILE=ON \
+ -DCMAKE_INCLUDE_PATH:STRING=$(PACKAGE_OWNER_INCLUDE_PATH) \
+ -DCMAKE_LIBRARY_PATH:STRING=$(PACKAGE_OWNER_LIBRARY_PATH)
+
+ifeq ($(filter debug,$(DEB_BUILD_PROFILES)),)
+ifeq ($(DEB_TARGET_ARCH),amd64)
+    CMAKE_EXTRA_FLAGS += -DCMAKE_CXX_FLAGS:STRING="-march=x86-64 -O2 -g -DNDEBUG"
+endif
+endif
+
+override_dh_auto_configure:
+	dh_auto_configure -- $(CMAKE_EXTRA_FLAGS)
+
+override_dh_auto_build-arch:
+	# need man page in -arch packages:
+	#$(MAKE) -C obj-* man
+	dh_auto_build
+
+# Let's be smart with building doc
+override_dh_auto_build-indep:
+	$(MAKE) -C obj-* DOXYGEN
+
+# No tests needed for docs
+override_dh_auto_test-indep:
+
+
+override_dh_auto_install-arch:
+	dh_auto_install
+
+override_dh_auto_install-indep:
+	DESTDIR=$(CURDIR)/debian/tmp $(MAKE) -C obj-*/doxygen install 
+	DESTDIR=$(CURDIR)/debian/tmp $(MAKE) -C obj-*/dcmwlm/data install 
+
+
+override_dh_installdocs:
+	dh_installdocs
+	# do the doxygen / jquery fix:
+	dh_link -p$(PACKAGE_OWNER)-dcmtk-doc usr/share/javascript/jquery/jquery.js usr/share/doc/dcmtk-doc/html/jquery.js
+
+override_dh_install-arch:
+	dh_install # --list-missing
+	#remove test binaries
+	rm -f ./debian/$(PACKAGE_OWNER)-dcmtk/usr/bin/*_tests
+	rm -f ./debian/$(PACKAGE_OWNER)-dcmtk/usr/bin/drttest
+	rm -f ./debian/$(PACKAGE_OWNER)-dcmtk/usr/bin/mkreport
+	rm -f ./debian/$(PACKAGE_OWNER)-dcmtk/usr/bin/msgserv
+	rm -f ./debian/$(PACKAGE_OWNER)-dcmtk/usr/bin/wltest
+	rm -f ./debian/$(PACKAGE_OWNER)-dcmtk/usr/share/dcmtk/SC.dump
+	rm -f ./debian/$(PACKAGE_OWNER)-dcmtk/usr/share/dcmtk/VLP.dump
+
+override_dh_shlibdeps:
+	dh_shlibdeps -l$(PACKAGE_OWNER_LIBRARY_PATH)
+
+override_dh_md5sums:
+	debian/dh_bsign
+	dh_md5sums
+
+get-orig-source:
+	uscan --force-download --verbose --rename
+
+.PHONY: get-orig-source

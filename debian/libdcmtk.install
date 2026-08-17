@@ -1,0 +1,4 @@
+usr/lib/*/*.so.*
+usr/share/dcmtk/*.dic
+usr/share/dcmtk/csmapper/*
+usr/share/dcmtk/esdb/*

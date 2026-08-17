@@ -1,0 +1,171 @@
+#!/usr/bin/perl
+
+=head1 NAME
+
+dh_bsign - sign executable files using bsign
+
+=cut
+
+use strict;
+use warnings;
+
+use Cwd;
+use IO::Select;
+use IPC::Open3;
+use Symbol 'gensym';
+use Debian::Debhelper::Dh_Lib;
+
+our $VERSION = '1.0';
+
+=head1 SYNOPSIS
+
+B<dh_bsign>
+
+=head1 DESCRIPTION
+
+B<dh_bsign> is a debhelper program that is responsible for signing the code
+of executable files using the "bsign" utility
+
+two environment variables must be set or helper will skip signing : DH_BSIGN_KEYID and DH_BSIGN_PASS_FILE
+
+=back
+
+=cut
+
+init();
+
+on_pkgs_in_parallel {
+    foreach my $package (@_) {
+        my $tmp = tmpdir($package);
+
+        bsign_files($tmp);
+    }
+};
+
+# execute applicate and returns exit code + stdout and stderr outputs
+# second parameter is timeout in seconds (optional)
+sub run {
+    my $cmd     = shift;
+    my $timeout = shift || 1000000;
+
+    my ( $cmd_in, $cmd_out, $cmd_err );
+    $cmd_err = gensym;
+
+    my $pid;
+
+    if ( ref($cmd) eq 'ARRAY' ) {
+        $pid = open3( $cmd_in, $cmd_out, $cmd_err = gensym, @{$cmd} );
+    }
+    else {
+        $pid = open3( $cmd_in, $cmd_out, $cmd_err = gensym, $cmd );
+    }
+
+    return ( undef, "", "failed to execute \"$cmd\", $!" ) unless defined($pid);
+
+    close($cmd_in);
+
+    my $select        = IO::Select->new( $cmd_out, $cmd_err );
+    my $stdout_output = '';
+    my $stderr_output = '';
+
+    while ( my @ready = $select->can_read($timeout) ) {
+        foreach my $handle (@ready) {
+            if ( sysread( $handle, my $buf, 4096 ) ) {
+                if ( $handle == $cmd_out ) {
+                    $stdout_output .= $buf;
+                }
+                else {
+                    $stderr_output .= $buf;
+                }
+            }
+            else {
+                # EOF or error
+                $select->remove($handle);
+            }
+        }
+    }
+    if ( $select->count ) {
+        kill( 'TERM', $pid );
+        return ( undef, "", "command \"$cmd\" is timed out [$timeout]" );
+    }
+
+    close($cmd_out);
+    close($cmd_err);
+
+    waitpid( $pid, 0 );
+    my $child_exit_status = $? >> 8;
+
+    return ( $child_exit_status, $stdout_output, $stderr_output );
+}
+
+sub bsign_file {
+    my ( $file, $key_id, $pass_file ) = @_;
+
+    my @args = (
+        "/usr/bin/bsign", "-N", "-s", "-E", "--pgoptions",
+        "--batch --pinentry-mode=loopback --passphrase-file=\"$pass_file\" --default-key=\"$key_id\"", $file
+    );
+
+    nonquiet_print("signing $file");
+    my ( $child_exit_status, $stdout_output, $stderr_output ) = run(\@args);
+
+    if ( !defined($child_exit_status) ) {
+        error( $stderr_output . ', ' . join( ' ', @args ) );
+    }
+
+    if ($child_exit_status) {
+        error( "failed to sign, exit status ($child_exit_status): " . join( ' ', @args ) . "\n$stdout_output\n$stderr_output" );
+    }
+
+    @args = ( "/usr/bin/bsign", "-w", "-E", $file );
+
+    nonquiet_print("validating signature $file");
+    ( $child_exit_status, $stdout_output, $stderr_output ) = run(\@args);
+
+    if ( !defined($child_exit_status) ) {
+        error( $stderr_output . ', ' . join( ' ', @args ) );
+    }
+
+    if ( $child_exit_status && $child_exit_status != 73 ) {
+        error( "failed to verify signature, status ($child_exit_status): " . join( ' ', @args ) . "\n$stdout_output\n$stderr_output" );
+    }
+}
+
+sub bsign_files {
+    my ($tmpdir) = @_;
+
+    my ( $key_id, $pass_file ) = ( $ENV{DH_BSIGN_KEYID}, $ENV{DH_BSIGN_PASS_FILE} );
+
+    return if !defined($key_id) or length($key_id) == 0;
+
+    my $find_pid = open( my $find_fd, '-|' ) // error("fork failed: $!");
+    my ( @files, $pipeline_pid );
+    if ( not $find_pid ) {
+
+        # Child
+        chdir($tmpdir) or error("chdir($tmpdir) failed: $!");
+        exec {'find'} 'find', '-type', 'f', '!', '-regex', './DEBIAN/.*', '-printf', "%P\\0";
+    }
+    local $/ = "\0";    # NUL-terminated input/"lines"
+    while ( my $line = <$find_fd> ) {
+        chomp($line);
+        next if excludefile($line);
+        my $file_name = "$tmpdir/$line";
+        my $file_type = qx(/usr/bin/file $file_name | /usr/bin/cut -d: -f2 | /usr/bin/awk -F' ' '{print \$1}');
+        $file_type =~ s/^\s*//g;
+        $file_type =~ s/\s*$//g;
+        push( @files, $file_name ) if $file_type eq 'ELF';
+    }
+    close($find_fd) or error_exitcode("find -type f ! -regex './DEBIAN/.*' -printf '%P'");
+    @files = sort(@files);
+
+    bsign_file $_, $key_id, $pass_file for @files;
+
+    return;
+}
+
+=head1 AUTHOR
+
+Evgeny Sabelskiy <evgeny.sabelskiy@yandex.ru>
+
+=cut
