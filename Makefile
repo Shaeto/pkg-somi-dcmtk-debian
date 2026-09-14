@@ -1,5 +1,5 @@
 PACKAGE_OWNER ?= somi
-DCMTK_GIT_REF ?= 23d0089ece52edac8294d1f95e4433f71bfa3872
+DCMTK_GIT_REF ?= ee2a87aa7c9d66cfd7aad8dfcd42e53e96ed3d4a
 DCMTK_VERSION ?= 3.7.0
 REPOSITORY ?= https://codeload.sourcecraft.tech/evgeny-sabelskiy/somi-dcmtk/tarball/refs/heads/$(DCMTK_GIT_REF)
 REPO_SOURCE_TYPE = http

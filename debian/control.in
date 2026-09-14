@@ -16,7 +16,7 @@ Build-Depends: cmake,
                libtiff-dev,
                libwrap0-dev,
                libxml2-dev,
-               ${package_owner}-libgrokj2k-dev (>= 20.2.5),
+               ${package_owner}-libgrokj2k-dev (>= 20.4.7),
                zlib1g-dev
 Build-Depends-Indep: doxygen, graphviz
 Standards-Version: 4.6.0
