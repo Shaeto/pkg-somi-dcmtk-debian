@@ -1,0 +1,109 @@
+variables:
+  COMPANY_ALIAS: "novoscript"
+  DEB_COMPONENT: "main"
+  REGISTRY_URL: "registry.gitflic.ru"
+  PACKAGE_NAME: "somi-dcmtk"
+  BUILD_DIR: "build_output"
+
+stages:
+  - build
+  - upload
+
+build_deb:
+  stage: build
+
+  parallel:
+    matrix:
+      - DISTRO: "alse1.8"
+        ARCH: "amd64"
+        BUILD_IMAGE: "registry.astralinux.ru/library/astra/ubi18:latest"
+
+  image: $BUILD_IMAGE
+
+  when: manual
+
+  before_scripts:
+    - apt-get update -y && apt-get install -y curl gpg ca-certificates
+    - mkdir -p /etc/apt/keyrings
+    - mkdir -p /etc/apt/sources.list.d
+    - curl --user "${CI_REGISTRY_USER}:${GITFLIC_TRANSPORT_TOKEN}" https://${REGISTRY_URL}/company/novoscript/package/-/deb/dists/${DISTRO}/public-key.asc -o /etc/apt/keyrings/novoscript.asc
+    - curl -fsSL https://gitflic.ru | gpg --dearmor -o /etc/apt/keyrings/company-registry.gpg
+    - echo "deb [signed-by=/etc/apt/keyrings/novoscript.asc] https://${REGISTRY_URL}/company/novoscript/package/-/deb ${DISTRO} main" | tee /etc/apt/sources.list.d/novoscript.list
+    - apt-get update -y
+    - apt-get install -y dpkg-dev devscripts debhelper git sudo
+    - |
+      # если был предоставлен приватный ключ для подписи
+      if [ -n "${GPG_CODESIGN_KEY_BASE64}" ] ; then
+        # подготавливаем среду gnupg
+        mkdir -p ~/.gnupg
+        chmod 700 ~/.gnupg
+        # импортируем ключ
+        echo "${GPG_CODESIGN_KEY_BASE64}" | base64 -d | gpg --batch --import
+        if [ -n "${GPG_CODESIGN_KEY_PASS}" ] ; then
+          mkdir ~/.secret
+          export DH_BSIGN_PASS_FILE=~/.secret/codesign_key.psw
+          echo "${GPG_CODESIGN_KEY_PASS}" > ${DH_BSIGN_PASS_FILE}
+        fi
+        # извлекаем fingerprint ключа для его дальнейшей идентификации
+        # для упрощения считаем что ключ у нас один в списке
+        export DH_BSIGN_KEYID=$(gpg --with-colons --list-secret-keys | awk -F: '/^fpr:/ {print $10; exit}')
+        echo "allow-preset-passphrase" >> ~/.gnupg/gpg-agent.conf
+        gpg-connect-agent reloadagent /bye
+      fi
+
+  script:
+    - echo "Начало сборки для ${DISTRO} (${ARCH})"
+    - mkdir -p ${BUILD_DIR}
+    - cd ${BUILD_DIR}
+    - git clone https://git@git.sourcecraft.dev/evgeny-sabelskiy/pkg-somi-dcmtk-debian.git repo
+    - cd repo
+    - make deb
+
+  after_script:
+    # Очищаем ключи в целях безопасности
+    - gpg --logout-all || true
+    - |
+      if [ -d ~/.secret ] ; then
+        rm -rf ~/.secret
+      fi
+      if [ -d ~/.gnupg ] ; then
+        rm -rf ~/.gnupg
+      fi
+
+  artifacts:
+    name: "deb-package"
+    paths:
+      - "${BUILD_DIR}/repo/build/deb/*.deb"
+    expire_in: 2 days
+
+upload_to_company:
+  stage: upload
+  image: curlimages/curl:latest
+  parallel:
+    matrix:
+      - DISTRO: "alse1.8"
+        ARCH: "amd64"
+
+  needs:
+    - job: build_deb
+      parallel:
+        matrix:
+          - DISTRO: "alse1.8"
+            ARCH: "amd64"
+            BUILD_IMAGE: "registry.astralinux.ru/library/astra/ubi18:latest"
+  script:
+    - |
+      TARGET_DIR="${BUILD_DIR}/repo/build/deb"
+      echo "Сканирование каталога ${TARGET_DIR} для дистрибутива ${DISTRO}..."
+      if [ ! -d "$TARGET_DIR" ]; then
+        echo "Ошибка: Каталог ${TARGET_DIR} не найден!"
+        exit 1
+      fi
+      # Перебираем и отправляем все файлы из конкретного подкаталога
+      for file in $(find "$TARGET_DIR" -name "*.deb"); do
+        echo "Загрузка пакета: $file -> Репозиторий: ${DISTRO}"
+        curl --user "${CI_REGISTRY_USER}:${GITFLIC_TRANSPORT_TOKEN}" \
+          --upload-file "${file}" \
+          "https://${REGISTRY_URL}/company/${COMPANY_ALIAS}/package/-/deb/pool/${DISTRO}/${DEB_COMPONENT}/upload"
+        echo -e "\nУспешно отправлен."
+      done
