@@ -27,7 +27,6 @@ build_deb:
     - mkdir -p /etc/apt/keyrings
     - mkdir -p /etc/apt/sources.list.d
     - curl --user "${CI_REGISTRY_USER}:${GITFLIC_TRANSPORT_TOKEN}" https://${REGISTRY_URL}/company/novoscript/package/-/deb/dists/${DISTRO}/public-key.asc -o /etc/apt/keyrings/novoscript.asc
-    - curl -fsSL https://gitflic.ru | gpg --dearmor -o /etc/apt/keyrings/company-registry.gpg
     - echo "deb [signed-by=/etc/apt/keyrings/novoscript.asc] https://${REGISTRY_URL}/company/novoscript/package/-/deb ${DISTRO} main" | tee /etc/apt/sources.list.d/novoscript.list
     - apt-get update -y
     - apt-get install -y dpkg-dev devscripts debhelper git sudo
