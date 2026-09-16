@@ -26,8 +26,6 @@ build_deb:
 
   image: $BUILD_IMAGE
 
-  when: manual
-
   before_scripts:
     - apt-get update -y && apt-get install -y curl gpg ca-certificates
     - mkdir -p /etc/apt/keyrings
@@ -58,10 +56,6 @@ build_deb:
 
   script:
     - echo "Начало сборки для ${DISTRO} (${ARCH})"
-    - mkdir -p ${BUILD_DIR}
-    - cd ${BUILD_DIR}
-    - git clone https://git@git.sourcecraft.dev/evgeny-sabelskiy/pkg-somi-dcmtk-debian.git repo
-    - cd repo
     - make deb
 
   after_script:
@@ -80,7 +74,7 @@ build_deb:
   artifacts:
     name: "deb-package"
     paths:
-      - "${BUILD_DIR}/repo/build/deb/*.deb"
+      - "build/deb/*.deb"
     expire_in: 2 days
 
 upload_to_company:
@@ -100,7 +94,7 @@ upload_to_company:
             BUILD_IMAGE: "registry.astralinux.ru/library/astra/ubi18:latest"
   script:
     - |
-      TARGET_DIR="${BUILD_DIR}/repo/build/deb"
+      TARGET_DIR="build/deb"
       echo "Сканирование каталога ${TARGET_DIR} для дистрибутива ${DISTRO}..."
       if [ ! -d "$TARGET_DIR" ]; then
         echo "Ошибка: Каталог ${TARGET_DIR} не найден!"

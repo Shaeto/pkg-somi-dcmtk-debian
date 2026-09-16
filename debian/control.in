@@ -16,7 +16,7 @@ Build-Depends: cmake,
                libtiff-dev,
                libwrap0-dev,
                libxml2-dev,
-               ${package_owner}-libgrokj2k-dev (>= 20.4.7),
+               ${package_owner}-libgrokj2k-dev (>= 20.4.10),
                zlib1g-dev
 Build-Depends-Indep: doxygen, graphviz
 Standards-Version: 4.6.0
@@ -61,7 +61,7 @@ Depends: ${package_owner}-libdcmtk (= ${binary:Version}),
          libtiff-dev,
          libwrap0-dev,
          libxml2-dev,
-         ${package_owner}-libgrokj2k-dev (>= 20.2.5),
+         ${package_owner}-libgrokj2k-dev (>= 20.4.10),
          ${misc:Depends}
 Conflicts: libdcmtk3-dev, libdcmtk4-dev, libdcmtk16-dev
 Suggests: ${package_owner}-dcmtk-doc
