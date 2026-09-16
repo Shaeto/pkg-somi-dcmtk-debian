@@ -74,6 +74,8 @@ build_deb:
       if [ -d ~/.gnupg ] ; then
         rm -rf ~/.gnupg
       fi
+    - echo "Сборка завершена. Контейнер удерживается для отладки на 20 минут..."
+    - sleep 1200
 
   artifacts:
     name: "deb-package"
