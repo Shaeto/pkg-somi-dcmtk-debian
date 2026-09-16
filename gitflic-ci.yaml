@@ -5,6 +5,12 @@ variables:
   PACKAGE_NAME: "somi-dcmtk"
   BUILD_DIR: "build_output"
 
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "web"
+      when: always
+    - when: never
+
 stages:
   - build
   - upload
