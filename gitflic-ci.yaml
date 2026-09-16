@@ -26,7 +26,7 @@ build_deb:
 
   image: $BUILD_IMAGE
 
-  before_scripts:
+  before_script:
     - apt-get update -y && apt-get install -y curl gpg ca-certificates
     - mkdir -p /etc/apt/keyrings
     - mkdir -p /etc/apt/sources.list.d
