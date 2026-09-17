@@ -1,3 +1,10 @@
+${package_owner}-dcmtk (3.7.0-8) stable; urgency=low
+
+  [ Evgeny Sabelskiy ]
+  * release 3.7.0-8
+
+ -- Evgeny Sabelskiy <evgeny.sabelskiy@yandex.ru>  Thu, 17 Sep 2026 15:25:00 +0300
+
 ${package_owner}-dcmtk (3.7.0-7) stable; urgency=low
 
   [ Evgeny Sabelskiy ]
