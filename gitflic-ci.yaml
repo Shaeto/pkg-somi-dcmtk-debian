@@ -1,7 +1,7 @@
 variables:
   COMPANY_ALIAS: "novoscript"
   DEB_COMPONENT: "main"
-  REGISTRY_URL: "registry.gitflic.ru"
+  REGISTRY_HOST: "registry.gitflic.ru"
   PACKAGE_NAME: "somi-dcmtk"
   BUILD_DIR: "build_output"
 
@@ -30,8 +30,16 @@ build_deb:
     - apt-get update -y && apt-get install -y curl gpg ca-certificates
     - mkdir -p /etc/apt/keyrings
     - mkdir -p /etc/apt/sources.list.d
-    - curl --user "${CI_REGISTRY_USER}:${GITFLIC_TRANSPORT_TOKEN}" https://${REGISTRY_URL}/company/novoscript/package/-/deb/dists/${DISTRO}/public-key.asc -o /etc/apt/keyrings/novoscript.asc
-    - echo "deb [signed-by=/etc/apt/keyrings/novoscript.asc] https://${REGISTRY_URL}/company/novoscript/package/-/deb ${DISTRO} main" | tee /etc/apt/sources.list.d/novoscript.list
+    - curl --user "${CI_REGISTRY_USER}:${GITFLIC_TRANSPORT_TOKEN}" https://${REGISTRY_HOST}/company/novoscript/package/-/deb/dists/${DISTRO}/public-key.asc -o /etc/apt/keyrings/novoscript.asc
+    - echo "deb [signed-by=/etc/apt/keyrings/novoscript.asc] https://${REGISTRY_HOST}/company/novoscript/package/-/deb ${DISTRO} main" | tee /etc/apt/sources.list.d/novoscript.list
+    - |
+      echo "Повышаем приоритет репозитория проекта..."
+      mkdir -p /etc/apt/preferences.d
+      cat << EOF | sudo tee /etc/apt/preferences.d/novoscript
+      Package: *
+      Pin: origin ${REGISTRY_HOST}
+      Pin-Priority: 1000
+      EOF
     - apt-get update -y
     - apt-get install -y dpkg-dev devscripts debhelper git sudo
     - |
@@ -103,6 +111,6 @@ upload_to_company:
         echo "Загрузка пакета: $file -> Репозиторий: ${DISTRO}"
         curl --user "${CI_REGISTRY_USER}:${GITFLIC_TRANSPORT_TOKEN}" \
           --upload-file "${file}" \
-          "https://${REGISTRY_URL}/company/${COMPANY_ALIAS}/package/-/deb/pool/${DISTRO}/${DEB_COMPONENT}/upload"
+          "https://${REGISTRY_HOST}/company/${COMPANY_ALIAS}/package/-/deb/pool/${DISTRO}/${DEB_COMPONENT}/upload"
         echo -e "\nУспешно отправлен."
       done
