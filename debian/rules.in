@@ -90,7 +90,8 @@ override_dh_auto_install-arch:
 override_dh_auto_install-indep:
 	DESTDIR=$(CURDIR)/debian/tmp $(MAKE) -C obj-*/doxygen install 
 	DESTDIR=$(CURDIR)/debian/tmp $(MAKE) -C obj-*/dcmwlm/data install 
-
+	# remove bogus noname artifact from Doxygen 1.15+
+	-rm -f $(CURDIR)/debian/tmp/usr/share/man/man1/noname || true
 
 override_dh_installdocs:
 	dh_installdocs
