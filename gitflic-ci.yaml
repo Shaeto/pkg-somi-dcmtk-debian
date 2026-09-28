@@ -35,7 +35,7 @@ build_deb:
     - |
       echo "Повышаем приоритет репозитория проекта..."
       mkdir -p /etc/apt/preferences.d
-      cat << EOF | tee /etc/apt/preferences.d/novoscript
+      cat << EOF | tee /etc/apt/preferences.d/novoscript.pref
       Package: *
       Pin: origin ${REGISTRY_HOST}
       Pin-Priority: 1000

@@ -1,0 +1,114 @@
+tokens:
+  SERVICE_CONNECTION:
+    service_connection: registry-transport-service-connection
+    scope: org
+
+workflows:
+  build-deb:
+    tasks:
+      - name: build-deb-task
+        run_as_root: true
+        env:
+#          GPG_CODESIGN_KEY_BASE64: ${{ secrets.GPG_CODESIGN_KEY_BASE64 }}
+#          GPG_CODESIGN_KEY_PASS: ${{ secrets.GPG_CODESIGN_KEY_PASS }}
+          DEB_COMPONENT: "main"
+          DISTRO: "trixie"
+          REGISTRY_HOST: "registry.yandexcloud.net"
+          REGISTRY_URL: "https://registry.yandexcloud.net/debian/cn1opanr3c57rsgectr8"
+        cubes:
+          - name: get-iam-token
+            env:
+              ID_TOKEN: ${{ tokens.SERVICE_CONNECTION.id_token }}
+              YC_SA_ID: ${{ tokens.SERVICE_CONNECTION.service_account_id }}
+            image: cr.yandex/sourcecraft/yc-iam:latest
+
+          - name: build-deb
+            image: docker.io/library/debian:13-slim
+            script:
+              - |
+                set -eou pipefail
+
+                cleanup() {
+                  echo "==> Очистка секретных данных"
+                  /usr/bin/gpg-connect-agent reloadagent /bye || true
+                  rm -rf ~/.secret ~/.gnupg
+                }
+                trap cleanup EXIT
+
+                echo "==> Установка минимальный инструментов подготовки репозиториев"
+                apt-get update -y
+                apt-get install -y curl gpg ca-certificates
+
+                echo "==> добавляем репозиторий СОМИ"
+                mkdir -p /etc/apt/keyrings
+                mkdir -p /etc/apt/sources.list.d
+                curl "https://sourcecraft.dev/api/file/novoscript/novoscript/keys/novoscript.asc?rev=master" -o /etc/apt/keyrings/novoscript.asc
+                echo "deb [signed-by=/etc/apt/keyrings/novoscript.asc] https://${REGISTRY_HOST}/company/novoscript/package/-/deb ${DISTRO} main" | tee /etc/apt/sources.list.d/novoscript.list
+
+                echo "==> Повышаем приоритет репозитория проекта..."
+                mkdir -p /etc/apt/preferences.d
+                cat << EOF | tee /etc/apt/preferences.d/novoscript.pref
+                Package: *
+                Pin: origin ${REGISTRY_HOST}
+                Pin-Priority: 1000
+                EOF
+                apt-get update -y
+
+                echo "==> Установка базовых инструментов сборки"
+                apt-get update -y
+                apt-get install -y --no-install-recommends \
+                  dpkg-dev devscripts debhelper sudo make gawk equivs
+
+                echo "==> Подготовка окружения подписи (если предоставлен секрет)"
+                if [ -n "${GPG_CODESIGN_KEY_BASE64:-}" ] ; then
+                  mkdir -p ~/.gnupg
+                  chmod 700 ~/.gnupg
+                  echo "${GPG_CODESIGN_KEY_BASE64}" | base64 -d | gpg --batch --import
+
+                  if [ -n "${GPG_CODESIGN_KEY_PASS:-}" ] ; then
+                    mkdir -p ~/.secret
+                    export DH_BSIGN_PASS_FILE=~/.secret/codesign_key.psw
+                    echo "${GPG_CODESIGN_KEY_PASS}" > "${DH_BSIGN_PASS_FILE}"
+                  fi
+
+                  export DH_BSIGN_KEYID=$(gpg --with-colons --list-secret-keys | awk -F: '/^fpr:/ {print $10; exit}')
+                  echo "allow-preset-passphrase" >> ~/.gnupg/gpg-agent.conf
+                  gpg-connect-agent reloadagent /bye
+                else
+                  echo "Секрет GPG_CODESIGN_KEY_BASE64 не задан: сборка будет без подписи"
+                fi
+
+                echo "==> Сборка deb-пакета"
+                make deb
+            artifacts:
+              paths:
+                - build/deb/*.deb
+
+          - name: upload-deb
+            env:
+              REGISTRY_USERNAME: "iam"
+              REGISTRY_PASSWORD: ${{ cubes.get-iam-token.outputs.IAM_TOKEN }}
+            image: docker.io/curlimages/curl:latest
+            script:
+              - |
+                set -eou pipefail
+
+                TARGET_DIR="build/deb"
+                echo "==> Сканирование каталога ${TARGET_DIR} для дистрибутива ${DISTRO}..."
+                if [ ! -d "$TARGET_DIR" ]; then
+                  echo "Ошибка: Каталог ${TARGET_DIR} не найден!"
+                  exit 1
+                fi
+
+                # Перебираем и отправляем все .deb файлы из каталога сборки
+                for file in $(find "$TARGET_DIR" -name "*.deb"); do
+                  echo "==> Загрузка пакета: $file -> Реестр Yandex Cloud (${DISTRO}/${DEB_COMPONENT})"
+                  curl \
+                    --url-query "dist=${DISTRO}" \
+                    --url-query "comp=${DEB_COMPONENT}" \
+                    --user "${REGISTRY_USERNAME}:${REGISTRY_PASSWORD}" \
+                    --upload-file "${file}" \
+                    "${REGISTRY_URL}/upload/"
+                  echo ""
+                  echo "Успешно отправлен."
+                done
