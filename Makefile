@@ -56,7 +56,7 @@ deb: sources prepare
 	else \
 	    echo "\n=== [ОШИБКА] Установка завершилась неудачно ==="; \
 	    echo "Поиск .deb файла для диагностики..."; \
-	    DEB_FILE=$$(ls -t build/deb/dcmtk/*build-deps_*_all.deb 2>/dev/null | head -n 1); \
+	    DEB_FILE=$$(ls -t *build-deps_*_all.deb 2>/dev/null | head -n 1); \
 	    if [ -z "$$DEB_FILE" ]; then \
 		echo "Критическая ошибка: .deb файл не найден в build/deb/dcmtk/"; \
 		exit 1; \
