@@ -42,8 +42,8 @@ workflows:
                 echo "==> добавляем репозиторий СОМИ"
                 mkdir -p /etc/apt/keyrings
                 mkdir -p /etc/apt/sources.list.d
-                curl -L "https://sourcecraft.dev/api/file/novoscript/novoscript/keys/novoscript_deb_01102026_pub.asc?rev=master" -o /etc/apt/keyrings/novoscript.asc
-                echo "deb [trusted=yes signed-by=/etc/apt/keyrings/novoscript.asc] ${REGISTRY_URL} ${DISTRO} main" | tee /etc/apt/sources.list.d/novoscript.list
+                curl -L "https://sourcecraft.dev/api/file/novoscript/novoscript/keys/novoscript_deb_2026_yandex_cloud_registry_pub.asc?rev=master" -o /etc/apt/keyrings/novoscript.asc
+                echo "deb [signed-by=/etc/apt/keyrings/novoscript.asc] ${REGISTRY_URL} ${DISTRO} main" | tee /etc/apt/sources.list.d/novoscript.list
 
                 echo "==> Повышаем приоритет репозитория проекта..."
                 mkdir -p /etc/apt/preferences.d
