@@ -23,6 +23,9 @@ export DEB_CXXFLAGS_MAINT_APPEND=-DENABLE_DCMJPLS_INTERLEAVE_NONE
 
 ifneq ($(filter debug,$(DEB_BUILD_PROFILES)),)
   CMAKE_BUILD_TYPE = Debug
+  export DEB_CFLAGS_MAINT_APPEND = -O0 -g
+  export DEB_CXXFLAGS_MAINT_APPEND = -O0 -g
+  export DEB_BUILD_MAINT_OPTIONS = optimize=-o0
 else
   CMAKE_BUILD_TYPE = RelWithDebInfo
 endif

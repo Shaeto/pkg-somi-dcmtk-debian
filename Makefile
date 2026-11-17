@@ -1,9 +1,19 @@
 PACKAGE_OWNER ?= somi
 DCMTK_GIT_REF ?= 23330b73a72d27cd4b5e6b93037d49a309e538bf
 DCMTK_VERSION ?= 3.7.0
-REPOSITORY ?= https://codeload.sourcecraft.tech/evgeny-sabelskiy/somi-dcmtk/tarball/refs/heads/$(DCMTK_GIT_REF)
+REPOSITORY ?= https://codeload.sourcecraft.tech/novoscript/somi-dcmtk/tarball/refs/heads/$(DCMTK_GIT_REF)
 REPO_SOURCE_TYPE = http
 FILENAME = SOURCES/$(PACKAGE_OWNER)-dcmtk-$(DCMTK_GIT_REF).tar.gz
+
+# --- Определение дистрибутива из /etc/os-release ---
+OS_ID := $(shell . /etc/os-release && echo $$ID)
+OS_VERSION := $(shell . /etc/os-release && v=$${VERSION_ID:-$$VERSION_CODENAME} && echo $${v%%_*})
+OS_CODENAME := $(shell . /etc/os-release && echo $$VERSION_CODENAME)
+
+DIST_SUFFIX ?= ~$(OS_ID)$(OS_VERSION)
+DIST_NAME ?= unstable
+
+BUILD_DIR = build/deb/dcmtk
 
 sources: $(FILENAME)
 	rm -f control-stamp
@@ -36,19 +46,23 @@ control-stamp: debian/control.in debian/rules.in
 
 prepare: control-stamp
 	if [ -e build ] ; then rm -rf build ; fi
-	mkdir -p build/deb/dcmtk
+	mkdir -p $(BUILD_DIR)
 	ln -s ../../SOURCES/$(PACKAGE_OWNER)-dcmtk-$(DCMTK_GIT_REF).tar.gz build/deb/$(PACKAGE_OWNER)-dcmtk_$(DCMTK_VERSION).orig.tar.gz
-	cd build/deb/dcmtk ; tar -xzf ../../../SOURCES/$(PACKAGE_OWNER)-dcmtk-$(DCMTK_GIT_REF).tar.gz --strip-components=1
-	cp -af debian build/deb/dcmtk
-	cd build/deb/dcmtk/debian ; for f in $$(ls -1 *.in | sed -e "s/\.in$$//"); do sed -e "s/\$${package_owner}/$(PACKAGE_OWNER)/g" $$f.in > $$f ; rm -f $$f.in ; done
-	cd build/deb/dcmtk/debian ; for f in $$(ls -1 *.docs *.doc-base *.examples *.manpages *.postinst *.postrm *.preinst *.prerm *.dirs *.install *.lintian-overrides); \
+	cd $(BUILD_DIR) ; tar -xzf ../../../SOURCES/$(PACKAGE_OWNER)-dcmtk-$(DCMTK_GIT_REF).tar.gz --strip-components=1
+	cp -af debian $(BUILD_DIR)/
+	cd $(BUILD_DIR)/debian ; for f in $$(ls -1 *.in | sed -e "s/\.in$$//"); do sed -e "s/\$${package_owner}/$(PACKAGE_OWNER)/g" $$f.in > $$f ; rm -f $$f.in ; done
+	cd $(BUILD_DIR)/debian ; for f in $$(ls -1 *.docs *.doc-base *.examples *.manpages *.postinst *.postrm *.preinst *.prerm *.dirs *.install *.lintian-overrides); \
 	    do sed -e "s/\$${package_owner}/$(PACKAGE_OWNER)/g" $$f > $(PACKAGE_OWNER)-$$f ; rm -f $$f ; done
-	chmod 755 build/deb/dcmtk/debian/rules
+	chmod 755 $(BUILD_DIR)/debian/rules
+	# Модификация версии в копии debian/changelog
+	cd $(BUILD_DIR) && \
+	    BASE_VER=$$(dpkg-parsechangelog -S Version) && \
+	    sed -i "1s/($${BASE_VER}) [^;]*/($${BASE_VER}$(DIST_SUFFIX)) $(DIST_NAME)/" debian/changelog
 
 deb: sources prepare
 	@if [ -n "$$DH_BSIGN_KEYID" ]; then apt-get install --no-install-recommends -y bsign ; fi
 	@echo "=== Запуск установки зависимостей ==="
-	@cd build/deb/dcmtk && \
+	@cd $(BUILD_DIR) && \
 	    if sudo mk-build-deps -i -t "apt-get --no-install-recommends -y"; then \
 	    echo "=== [УСПЕХ] Зависимости успешно установлены ==="; \
 	    echo "Удаляем временный .deb файл..."; \
@@ -58,7 +72,7 @@ deb: sources prepare
 	    echo "Поиск .deb файла для диагностики..."; \
 	    DEB_FILE=$$(ls -t *build-deps_*_all.deb 2>/dev/null | head -n 1); \
 	    if [ -z "$$DEB_FILE" ]; then \
-		echo "Критическая ошибка: .deb файл не найден в build/deb/dcmtk/"; \
+		echo "Критическая ошибка: .deb файл не найден в $(BUILD_DIR)/"; \
 		exit 1; \
 	    fi; \
 	    echo "Найден файл: $$DEB_FILE"; \
@@ -69,7 +83,7 @@ deb: sources prepare
 	    echo "\nВнимание: Файл $$DEB_FILE оставлен для ручного анализа. Удалите его вручную после исправления ошибок."; \
 	    exit 1; \
 	fi
-	cd build/deb/dcmtk ; CXXFLAGS="-std=c++20" dpkg-buildpackage --build=binary -uc -us -j$(shell nproc) -P$(DCMTK_BUILD_PROFILES)
+	cd $(BUILD_DIR) ; CXXFLAGS="-std=c++20" dpkg-buildpackage --build=binary -uc -us -j$(shell nproc) -P$(DCMTK_BUILD_PROFILES)
 
 clean:
 	rm -f control-stamp
