@@ -9,7 +9,6 @@ tokens:
 on:
   push:
     - workflows:
-        - build-debian-trixie
         - build-debian-alse18
       filter:
         branches: []
@@ -24,26 +23,35 @@ workflows:
       BASE_IMAGE:
         type: string
         required: true
-      BUILD_PROFILES:
+      REGISTRY_HOST:
         type: string
-        default: ""
+        required: true
+      REGISTRY_URL:
+        type: string
+        required: true
+      REGISTRY_KEY_URL:
+        type: string
+        required: true
       GPG_CODESIGN_KEY_BASE64:
         type: string
         default: ""
       GPG_CODESIGN_KEY_PASS:
         type: string
         default: ""
+      DIST_SUFFIX:
+        type: string
+        default: ""
 
     runs_on: self-hosted
     env:
-      DEB_BUILD_PROFILES: ${{ inputs.BUILD_PROFILES }}
+      DISTRO: ${{ inputs.DISTRO }}
+      DEB_COMPONENT: "main"
       GPG_CODESIGN_KEY_BASE64: ${{ inputs.GPG_CODESIGN_KEY_BASE64 }}
       GPG_CODESIGN_KEY_PASS: ${{ inputs.GPG_CODESIGN_KEY_PASS }}
-      DEB_COMPONENT: "main"
-      DISTRO: ${{ inputs.DISTRO }}
-      REGISTRY_HOST: "registry.yandexcloud.net"
-      REGISTRY_URL: "https://registry.yandexcloud.net/debian/cn1opanr3c57rsgectr8"
-      REGISTRY_KEY_URL: "https://sourcecraft.dev/api/file/novoscript/novoscript/keys/novoscript_deb_2026_yandex_cloud_registry_pub.asc?rev=master"
+      DIST_SUFFIX: ${{ inputs.DIST_SUFFIX }}
+      REGISTRY_HOST: ${{ inputs.REGISTRY_HOST }}
+      REGISTRY_URL: ${{ inputs.REGISTRY_URL }}
+      REGISTRY_KEY_URL: ${{ inputs.REGISTRY_KEY_URL }}
     tasks:
       - name: build-deb-task
         cubes:
@@ -109,8 +117,8 @@ workflows:
                   echo "Секрет GPG_CODESIGN_KEY_BASE64 не задан: сборка будет без подписи"
                 fi
 
-                echo "==> Сборка deb-пакета, профили: ${DEB_BUILD_PROFILES}, пользователь: $(id)"
-                DIST_SUFFIX=${DISTRO} make deb
+                echo "==> Сборка deb-пакета"
+                DIST_SUFFIX=${DIST_SUFFIX} make deb
             artifacts:
               paths:
                 - build/deb/*.deb
@@ -152,18 +160,14 @@ workflows:
                 done
 
   # Вызовы шаблона под конкретные ОС
-  build-debian-trixie:
-    uses: build-deb-template
-    with:
-      DISTRO: "trixie"
-      BASE_IMAGE: "docker.io/library/debian:13-slim"
-      #BUILD_PROFILES: "pkg.somidcmtk.xxx"
 
   build-debian-alse18:
     uses: build-deb-template
     with:
       DISTRO: "alse1.8"
       BASE_IMAGE: "registry.astralinux.ru/library/astra/ubi18:latest"
-      #BUILD_PROFILES: "pkg.somidcmtk.xxx"
+      REGISTRY_HOST: "registry.yandexcloud.net"
+      REGISTRY_URL: "https://registry.yandexcloud.net/debian/cn1opanr3c57rsgectr8"
+      REGISTRY_KEY_URL: "https://sourcecraft.dev/api/file/novoscript/novoscript/keys/novoscript_deb_2026_yandex_cloud_registry_pub.asc?rev=master"
       #GPG_CODESIGN_KEY_BASE64: ${{ secrets.GPG_CODESIGN_KEY_BASE64 }}
       #GPG_CODESIGN_KEY_PASS: ${{ secrets.GPG_CODESIGN_KEY_PASS }}
