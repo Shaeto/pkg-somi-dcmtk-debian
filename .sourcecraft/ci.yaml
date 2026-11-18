@@ -24,6 +24,9 @@ workflows:
       BASE_IMAGE:
         type: string
         required: true
+      BUILD_PROFILES:
+        type: string
+        default: ""
       GPG_CODESIGN_KEY_BASE64:
         type: string
         default: ""
@@ -33,6 +36,7 @@ workflows:
 
     runs_on: self-hosted
     env:
+      DEB_BUILD_PROFILES: ${{ inputs.BUILD_PROFILES }}
       GPG_CODESIGN_KEY_BASE64: ${{ inputs.GPG_CODESIGN_KEY_BASE64 }}
       GPG_CODESIGN_KEY_PASS: ${{ inputs.GPG_CODESIGN_KEY_PASS }}
       DEB_COMPONENT: "main"
@@ -105,7 +109,7 @@ workflows:
                   echo "Секрет GPG_CODESIGN_KEY_BASE64 не задан: сборка будет без подписи"
                 fi
 
-                echo "==> Сборка deb-пакета"
+                echo "==> Сборка deb-пакета, профили: ${DEB_BUILD_PROFILES}, пользователь: $(id)"
                 make deb
             artifacts:
               paths:
@@ -153,11 +157,13 @@ workflows:
     with:
       DISTRO: "trixie"
       BASE_IMAGE: "docker.io/library/debian:13-slim"
+      #BUILD_PROFILES: "pkg.somidcmtk.xxx"
 
   build-debian-alse18:
     uses: build-deb-template
     with:
       DISTRO: "alse1.8"
       BASE_IMAGE: "registry.astralinux.ru/library/astra/ubi18:latest"
+      #BUILD_PROFILES: "pkg.somidcmtk.xxx"
       #GPG_CODESIGN_KEY_BASE64: ${{ secrets.GPG_CODESIGN_KEY_BASE64 }}
       #GPG_CODESIGN_KEY_PASS: ${{ secrets.GPG_CODESIGN_KEY_PASS }}
