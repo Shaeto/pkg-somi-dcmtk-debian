@@ -110,7 +110,7 @@ workflows:
                 fi
 
                 echo "==> Сборка deb-пакета, профили: ${DEB_BUILD_PROFILES}, пользователь: $(id)"
-                make deb
+                DIST_SUFFIX=${DISTRO} make deb
             artifacts:
               paths:
                 - build/deb/*.deb
