@@ -1,3 +1,11 @@
+${package_owner}-dcmtk (3.7.0-12) unstable; urgency=low
+
+  [ Evgeny Sabelskiy ]
+  * rebuild against new libgrokj2k 21.0.0.
+  * release 3.7.0-12
+
+ -- Evgeny Sabelskiy <evgeny.sabelskiy@yandex.ru>  Mon, 23 Nov 2026 23:04:00 +0300
+
 ${package_owner}-dcmtk (3.7.0-11) unstable; urgency=low
 
   [ Evgeny Sabelskiy ]
