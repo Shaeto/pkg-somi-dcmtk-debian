@@ -42,12 +42,11 @@ workflows:
         type: string
         default: ""
 
-    runs_on: self-hosted
     env:
       DISTRO: ${{ inputs.DISTRO }}
       DEB_COMPONENT: "main"
-      GPG_CODESIGN_KEY_BASE64: ${{ inputs.GPG_CODESIGN_KEY_BASE64 }}
-      GPG_CODESIGN_KEY_PASS: ${{ inputs.GPG_CODESIGN_KEY_PASS }}
+      GPG_CODESIGN_KEY_BASE64: ${{ secrets.GPG_CODESIGN_KEY_BASE64 }}
+      GPG_CODESIGN_KEY_PASS: ${{ secrets.GPG_CODESIGN_KEY_PASS }}
       DIST_SUFFIX: ${{ inputs.DIST_SUFFIX }}
       REGISTRY_HOST: ${{ inputs.REGISTRY_HOST }}
       REGISTRY_URL: ${{ inputs.REGISTRY_URL }}
@@ -162,6 +161,7 @@ workflows:
   # Вызовы шаблона под конкретные ОС
 
   build-debian-alse18:
+    runs_on: self-hosted
     uses: build-deb-template
     with:
       DISTRO: "alse1.8"
