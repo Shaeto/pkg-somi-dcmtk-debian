@@ -8,6 +8,7 @@ FILENAME = SOURCES/$(PACKAGE_OWNER)-dcmtk-$(DCMTK_GIT_REF).tar.gz
 DIST_SUFFIX ?=
 DIST_NAME ?= unstable
 
+BUILD_NPROC ?= $(shell nproc)
 BUILD_DIR = build/deb/dcmtk
 
 sources: $(FILENAME)
@@ -80,7 +81,7 @@ deb: sources prepare
 	    echo "\nВнимание: Файл $$DEB_FILE оставлен для ручного анализа. Удалите его вручную после исправления ошибок."; \
 	    exit 1; \
 	fi
-	cd $(BUILD_DIR) ; CXXFLAGS="-std=c++20" dpkg-buildpackage --build=binary -uc -us -j$(shell nproc) -P$(DCMTK_BUILD_PROFILES)
+	cd $(BUILD_DIR) ; CXXFLAGS="-std=c++20" dpkg-buildpackage --build=binary -uc -us -j$(BUILD_NPROC)
 
 clean:
 	rm -f control-stamp

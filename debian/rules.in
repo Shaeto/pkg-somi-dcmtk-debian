@@ -21,7 +21,7 @@ endif
 # https://bugs.debian.org/cgi-bin/bugreport.cgi?bug=1001703
 export DEB_CXXFLAGS_MAINT_APPEND=-DENABLE_DCMJPLS_INTERLEAVE_NONE
 
-ifneq ($(filter debug,$(DEB_BUILD_PROFILES)),)
+ifneq ($(filter pkg.dcmtk.debug,$(DEB_BUILD_PROFILES)),)
   CMAKE_BUILD_TYPE = Debug
   export DEB_CFLAGS_MAINT_APPEND = -O0 -g
   export DEB_CXXFLAGS_MAINT_APPEND = -O0 -g
@@ -65,7 +65,7 @@ CMAKE_EXTRA_FLAGS += -DCMAKE_BUILD_TYPE:STRING=$(CMAKE_BUILD_TYPE) \
  -DCMAKE_INCLUDE_PATH:STRING=$(PACKAGE_OWNER_INCLUDE_PATH) \
  -DCMAKE_LIBRARY_PATH:STRING=$(PACKAGE_OWNER_LIBRARY_PATH)
 
-ifeq ($(filter debug,$(DEB_BUILD_PROFILES)),)
+ifeq ($(filter pkg.dcmtk.debug,$(DEB_BUILD_PROFILES)),)
 ifeq ($(DEB_TARGET_ARCH),amd64)
     CMAKE_EXTRA_FLAGS += -DCMAKE_CXX_FLAGS:STRING="-march=x86-64 -O2 -g -DNDEBUG"
 endif
