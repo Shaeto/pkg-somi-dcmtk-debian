@@ -48,7 +48,7 @@ $(SOMI_FILENAME):
 	cd $(SOMI_SRC_REPOSITORY) && git archive -o $(ROOT_DIR)/$(SOMI_FILENAME) --prefix=somi/ $(SOMI_GIT_REF)
 	tar -tzf $(SOMI_FILENAME) > /dev/null || rm -f $(SOMI_FILENAME)
 else
-exit 1
+	exit 1
 endif
 
 control-stamp: debian/control.in debian/rules.in
