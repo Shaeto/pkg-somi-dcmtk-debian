@@ -7,6 +7,10 @@ on:
         description: 'URL реестра для выгрузки'
         required: true
         type: string
+      registry_key_url:
+        description: 'URL ключа реестра СОМИ'
+        required: true
+        type: string
       distro:
         description: 'Целевой дистрибутив (dist)'
         required: true
