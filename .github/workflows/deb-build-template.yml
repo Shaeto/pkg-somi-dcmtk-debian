@@ -70,6 +70,23 @@ jobs:
           echo "allow-preset-passphrase" >> ~/.gnupg/gpg-agent.conf
           gpg-connect-agent reloadagent /bye
 
+      - name: Setup SOMI repository for ${{ inputs.distro }}
+        run: |
+          if curl -fsIL "${REGISTRY_URL}/dists/${DISTRO}/Release" >/dev/null || curl -fsIL "${REGISTRY_URL}/dists/${DISTRO}/InRelease" >/dev/null; then
+            echo "==> Добавляем репозиторий СОМИ для ${DISTRO}"
+            mkdir -p /etc/apt/keyrings
+            mkdir -p /etc/apt/sources.list.d
+            curl -L "${REGISTRY_KEY_URL}" -o /etc/apt/keyrings/somi.asc
+            echo "deb [signed-by=/etc/apt/keyrings/somi.asc] ${REGISTRY_URL} ${DISTRO} main" | tee /etc/apt/sources.list.d/somi.list
+
+            echo "==> Повышаем приоритет репозитория проекта..."
+            mkdir -p /etc/apt/preferences.d
+            printf 'Package: *\nPin: origin %s\nPin-Priority: 1000\n' "${REGISTRY_HOST}" | tee /etc/apt/preferences.d/somi.pref
+          else
+            echo "Репозиторий ${REGISTRY_URL} ${DISTRO} main недоступен или не существует, пропускаем."
+          fi
+          apt-get update -y
+
       - name: Build .deb package for ${{ inputs.distro }}
         run: |
           mkdir -p build_logs
