@@ -1,0 +1,131 @@
+name: Template - Build and Push DEB to Yandex Registry
+
+on:
+  workflow_call:
+    inputs:
+      registry_url:
+        description: 'URL реестра для выгрузки'
+        required: true
+        type: string
+      distro:
+        description: 'Целевой дистрибутив (dist)'
+        required: true
+        type: string
+      image:
+        description: 'Docker-образ для сборки'
+        required: true
+        type: string
+      component:
+        description: 'Компонент APT (comp)'
+        required: false
+        type: string
+        default: 'main'
+    secrets:
+      YC_API_KEY:
+        required: true
+      GPG_CODESIGN_KEY_BASE64:
+        required: false
+      GPG_CODESIGN_KEY_PASS:
+        required: false
+
+jobs:
+  build-and-upload:
+    runs-on: ubuntu-latest
+    container:
+      image: ${{ inputs.image }}
+    env:
+      DEBIAN_FRONTEND: noninteractive
+      TZ: Europe/Moscow
+      DISTRO: ${{ inputs.distro }}
+      COMPONENT: ${{ inputs.component }}
+      REGISTRY_URL: ${{ inputs.registry_url }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          apt-get update -y
+          apt-get install -y --no-install-recommends \
+            git ca-certificates dpkg-dev devscripts debhelper equivs \
+            sudo curl gpg make build-essential
+
+      - name: Setup GPG codesign key (optional)
+        if: env.GPG_CODESIGN_KEY_BASE64 != ''
+        env:
+          GPG_CODESIGN_KEY_BASE64: ${{ secrets.GPG_CODESIGN_KEY_BASE64 }}
+          GPG_CODESIGN_KEY_PASS: ${{ secrets.GPG_CODESIGN_KEY_PASS }}
+        run: |
+          mkdir -p ~/.gnupg
+          chmod 700 ~/.gnupg
+          echo "${GPG_CODESIGN_KEY_BASE64}" | base64 -d | gpg --batch --import
+          if [ -n "${GPG_CODESIGN_KEY_PASS}" ]; then
+            mkdir -p ~/.secret
+            echo "${GPG_CODESIGN_KEY_PASS}" > ~/.secret/codesign_key.psw
+            echo "DH_BSIGN_PASS_FILE=$HOME/.secret/codesign_key.psw" >> $GITHUB_ENV
+          fi
+          KEY_ID=$(gpg --with-colons --list-secret-keys | awk -F: '/^fpr:/ {print $10; exit}')
+          echo "DH_BSIGN_KEYID=${KEY_ID}" >> $GITHUB_ENV
+          echo "allow-preset-passphrase" >> ~/.gnupg/gpg-agent.conf
+          gpg-connect-agent reloadagent /bye
+
+      - name: Build .deb package for ${{ inputs.distro }}
+        run: |
+          mkdir -p build_logs
+          make deb 2>&1 | tee build_logs/compile.log
+
+      - name: Cleanup GPG keys
+        if: always()
+        run: |
+          /usr/bin/gpg-connect-agent reloadagent /bye || true
+          rm -rf ~/.secret ~/.gnupg
+
+      - name: Upload build logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-logs-${{ inputs.distro }}
+          path: build_logs/compile.log
+
+      - name: Verify built .deb
+        run: |
+          ls -lh build/deb/*.deb
+
+      - name: Upload .deb to Yandex Cloud Registry
+        env:
+          YC_API_KEY: ${{ secrets.YC_API_KEY }}
+        run: |
+          if [ -z "$YC_API_KEY" ]; then
+            echo "Ошибка: секрет YC_API_KEY не задан в настройках репозитория!"
+            exit 1
+          fi
+
+          uploaded=0
+
+          for deb_file in build/deb/*.deb; do
+            [ -f "$deb_file" ] || continue
+            filename=$(basename "$deb_file")
+
+            case "$filename" in
+              *-dbgsym_*)
+                echo "Skipping debug symbols package: $filename"
+                continue
+                ;;
+            esac
+
+            echo "Uploading $filename to $REGISTRY_URL (dist=$DISTRO, comp=$COMPONENT)..."
+            curl --fail-with-body -sS \
+              --user "api_key:${YC_API_KEY}" \
+              --url-query "dist=${DISTRO}" \
+              --url-query "comp=${COMPONENT}" \
+              --upload-file "$deb_file" \
+              "${REGISTRY_URL}/upload/"
+            echo ""
+            uploaded=$((uploaded + 1))
+          done
+
+          if [ "$uploaded" -eq 0 ]; then
+            echo "Ошибка: не найдено ни одного целевого .deb пакета для загрузки!"
+            exit 1
+          fi

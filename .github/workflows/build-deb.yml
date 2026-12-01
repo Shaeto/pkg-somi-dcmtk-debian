@@ -1,0 +1,45 @@
+name: Build and Publish DEB Package
+
+on:
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: 'Выберите целевую платформу'
+        required: true
+        type: choice
+        default: 'debian-13-trixie'
+        options:
+          - debian-13-trixie
+          - debian-12-bookworm
+
+permissions:
+  contents: read
+
+jobs:
+  resolve-platform:
+    runs-on: ubuntu-latest
+    outputs:
+      distro: ${{ steps.map.outputs.distro }}
+      image: ${{ steps.map.outputs.image }}
+    steps:
+      - id: map
+        run: |
+          case "${{ inputs.platform }}" in
+            debian-13-trixie)
+              echo "distro=trixie" >> $GITHUB_OUTPUT
+              echo "image=debian:trixie" >> $GITHUB_OUTPUT
+              ;;
+            debian-12-bookworm)
+              echo "distro=bookworm" >> $GITHUB_OUTPUT
+              echo "image=debian:bookworm" >> $GITHUB_OUTPUT
+              ;;
+          esac
+
+  run-build:
+    needs: resolve-platform
+    uses: ./.github/workflows/deb-build-template.yml
+    with:
+      registry_url: 'https://registry.yandexcloud.net/debian/cn1msvccdkf8i0r99q2r'
+      distro: ${{ needs.resolve-platform.outputs.distro }}
+      image: ${{ needs.resolve-platform.outputs.image }}
+    secrets: inherit
