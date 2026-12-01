@@ -39,6 +39,7 @@ jobs:
       DISTRO: ${{ inputs.distro }}
       COMPONENT: ${{ inputs.component }}
       REGISTRY_URL: ${{ inputs.registry_url }}
+      REGISTRY_KEY_URL: ${{ inputs.registry_key_url }}
 
     steps:
       - name: Checkout repository
@@ -81,6 +82,9 @@ jobs:
 
             echo "==> Повышаем приоритет репозитория проекта..."
             mkdir -p /etc/apt/preferences.d
+            REGISTRY_HOST="${REGISTRY_URL#*://}"
+            REGISTRY_HOST="${REGISTRY_HOST%%/*}"
+            REGISTRY_HOST="${REGISTRY_HOST%%:*}"
             printf 'Package: *\nPin: origin %s\nPin-Priority: 1000\n' "${REGISTRY_HOST}" | tee /etc/apt/preferences.d/somi.pref
           else
             echo "Репозиторий ${REGISTRY_URL} ${DISTRO} main недоступен или не существует, пропускаем."

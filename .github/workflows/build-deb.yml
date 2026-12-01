@@ -40,6 +40,7 @@ jobs:
     uses: ./.github/workflows/deb-build-template.yml
     with:
       registry_url: 'https://registry.yandexcloud.net/debian/cn1msvccdkf8i0r99q2r'
+      registry_key_url: 'https://sourcecraft.dev/api/file/novoscript/novoscript/keys/novoscript_deb_2026_yandex_cloud_registry_pub.asc?rev=master'
       distro: ${{ needs.resolve-platform.outputs.distro }}
       image: ${{ needs.resolve-platform.outputs.image }}
     secrets: inherit
