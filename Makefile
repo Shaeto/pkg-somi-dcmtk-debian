@@ -1,14 +1,28 @@
 PACKAGE_OWNER ?= somi
 DCMTK_GIT_REF ?= 23330b73a72d27cd4b5e6b93037d49a309e538bf
 DCMTK_VERSION ?= 3.7.0
-REPOSITORY ?= https://codeload.sourcecraft.tech/novoscript/somi-dcmtk/tarball/refs/heads/$(DCMTK_GIT_REF)
-REPO_SOURCE_TYPE = http
+
+ifeq ($(GITHUB_ACTIONS),true)
+    DEFAULT_REPOSITORY = https://github.com/Shaeto/somi-dcmtk/archive/$(DCMTK_GIT_REF).tar.gz
+    DEFAULT_REPO_SOURCE_TYPE = http
+else
+    DEFAULT_REPOSITORY = https://codeload.sourcecraft.tech/novoscript/somi-dcmtk/tarball/refs/heads/$(DCMTK_GIT_REF)
+    DEFAULT_REPO_SOURCE_TYPE = http
+endif
+
+REPOSITORY ?= $(DEFAULT_REPOSITORY)
+REPO_SOURCE_TYPE ?= DEFAULT_REPO_SOURCE_TYPE
+
 FILENAME = SOURCES/$(PACKAGE_OWNER)-dcmtk-$(DCMTK_GIT_REF).tar.gz
 
 DIST_SUFFIX ?=
 DIST_NAME ?= unstable
 
-BUILD_NPROC ?= $(shell nproc)
+BUILD_NPROC ?= 16
+REAL_NPROC := $(shell nproc)
+# Выбираем минимальное значение между BUILD_NPROC и REAL_NPROC
+JOBS := $(shell printf "%s\n%s\n" $(BUILD_NPROC) $(REAL_NPROC) | sort -n | head -n1)
+
 BUILD_DIR = build/deb/dcmtk
 
 sources: $(FILENAME)
@@ -81,7 +95,8 @@ deb: sources prepare
 	    echo "\nВнимание: Файл $$DEB_FILE оставлен для ручного анализа. Удалите его вручную после исправления ошибок."; \
 	    exit 1; \
 	fi
-	cd $(BUILD_DIR) ; CXXFLAGS="-std=c++20" dpkg-buildpackage --build=binary -uc -us -j$(BUILD_NPROC)
+	@echo "Используем потоков: $(JOBS) (лимит: $(BUILD_NPROC), доступно: $(REAL_NPROC))"
+	cd $(BUILD_DIR) ; CXXFLAGS="-std=c++20" dpkg-buildpackage --build=binary -uc -us -j$(JOBS)
 
 clean:
 	rm -f control-stamp
