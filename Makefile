@@ -33,13 +33,13 @@ $(info Download source from http git archive)
 $(FILENAME):
 	mkdir -p SOURCES
 	@/usr/bin/curl -sSL -o "$(FILENAME)" $(REPOSITORY)
-	tar -tzf $(FILENAME) || rm -f $(FILENAME)
+	tar -tzf $(FILENAME) > /dev/null || rm -f $(FILENAME)
 else ifeq ($(REPO_SOURCE_TYPE),git)
 $(info Download source from git archive)
 $(FILENAME):
 	mkdir -p SOURCES
 	git archive --format=tar.gz --remote=$(REPOSITORY) --prefix="$(PACKAGE_OWNER)-dcmtk-$(DCMTK_GIT_REF)/" -o $(FILENAME) $(DCMTK_GIT_REF)
-	tar -tzf $(FILENAME) || rm -f $(FILENAME)
+	tar -tzf $(FILENAME) > /dev/null || rm -f $(FILENAME)
 else ifeq ($(REPO_SOURCE_TYPE),local)
 $(info Use local repositories)
 $(SOMI_FILENAME):
