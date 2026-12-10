@@ -1,6 +1,6 @@
 PACKAGE_OWNER ?= somi
-DCMTK_GIT_REF ?= 23330b73a72d27cd4b5e6b93037d49a309e538bf
-DCMTK_VERSION ?= 3.7.0
+DCMTK_GIT_REF ?= d904f7063f8aa20648172f44b9a2cdc3e585b169
+DCMTK_VERSION ?= 3.7.1
 
 ifeq ($(GITHUB_ACTIONS),true)
     DEFAULT_REPOSITORY = https://github.com/Shaeto/somi-dcmtk/archive/$(DCMTK_GIT_REF).tar.gz
